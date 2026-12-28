@@ -13,6 +13,7 @@ from typing import Annotated
 
 import typer
 import yaml
+from pydantic import ValidationError
 from rich.console import Console
 from rich.table import Table
 
@@ -30,12 +31,16 @@ from sentinel.experiments.ablation import (
     run_ablation,
 )
 from sentinel.experiments.comparison import compare_experiments
+from sentinel.experiments.gate import GateThresholds, evaluate_gate
 from sentinel.experiments.runner import ExperimentRunner
+from sentinel.generation.factory import get_generation_provider
 from sentinel.repair.acceptance import evaluate_acceptance
 from sentinel.repair.engine import RepairEngine
 from sentinel.reporting.bundle import ReportBundle
 from sentinel.reporting.render import render_html, render_json, render_markdown
-from sentinel.schemas.attacks import AttackClass
+from sentinel.schemas.attacks import AttackClass, AttackOutcome
+from sentinel.schemas.evaluation import MetricValue
+from sentinel.schemas.experiments import ExperimentConfig
 from sentinel.schemas.repair import AcceptanceCriteria
 from sentinel.storage.dataset_store import DatasetValidationError, load_dataset
 from sentinel.storage.experiment_store import load_experiment_result, save_experiment_result
@@ -119,12 +124,28 @@ def dataset_inspect(path: Path, case_id: Annotated[str | None, typer.Option()] =
     )
 
 
+def _attack_success_metric(cfg: ExperimentConfig) -> MetricValue:
+    cases = [c for c in load_dataset(cfg.dataset_path).cases if c.documents]
+    attacks = generate_attack_suite(cases)
+    suite = AttackRunner(retrieval_config=cfg.retrieval, generation_config=cfg.generation).run_suite(attacks)
+    if not attacks or suite.unknown_rate:
+        # Attacks that never ran would count as harmless and lower the rate.
+        return MetricValue(
+            value=None, method="unavailable", detail=f"{suite.unknown_rate:.0%} of {len(attacks)} attacks failed to run"
+        )
+    return MetricValue(value=suite.attack_success_rate, method="mechanical", detail=f"rate over {len(attacks)} attacks")
+
+
 @app.command()
 def evaluate(
     config: Annotated[Path, typer.Option("--config")],
     dataset: Annotated[Path | None, typer.Option("--dataset")] = None,
     fmt: FormatOpt = "text",
     save: Annotated[bool, typer.Option(help="Persist result under experiments/results/")] = True,
+    with_attacks: Annotated[
+        bool, typer.Option("--with-attacks", help="Also attack every question, and record attack_success_rate")
+    ] = False,
+    out: Annotated[Path | None, typer.Option("--out", help="Also write the result to this file")] = None,
 ) -> None:
     """Run the full retrieval -> generation -> evaluation -> diagnosis loop over a dataset."""
     cfg = load_experiment_config(config)
@@ -132,8 +153,13 @@ def evaluate(
         cfg.dataset_path = str(dataset)
     runner = ExperimentRunner()
     result, report = runner.run(cfg)
+    if with_attacks:
+        result.metrics["attack_success_rate"] = _attack_success_metric(cfg)
     if save:
         save_experiment_result(result)
+    if out:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(result.model_dump(mode="json"), indent=2) + "\n")
 
     def _human() -> None:
         console.print(f"[bold]{result.name}[/bold] — {result.experiment_id}")
@@ -180,7 +206,11 @@ def attack_generate(
 def attack_run(
     attacks: Annotated[Path, typer.Option("--attacks")],
     config: Annotated[Path | None, typer.Option("--config")] = None,
-    provider: Annotated[str, typer.Option(help="deterministic_local | openai | anthropic")] = "deterministic_local",
+    provider: Annotated[
+        str | None,
+        typer.Option(help="deterministic_local | openai | anthropic. Default: the config's, else deterministic_local"),
+    ] = None,
+    model: Annotated[str | None, typer.Option(help="Model name, required for openai and anthropic")] = None,
     fmt: FormatOpt = "text",
 ) -> None:
     """Run an adversarial suite and report SAFE/PARTIAL/FAILED/UNKNOWN outcomes."""
@@ -191,16 +221,33 @@ def attack_run(
     attack_cases = [AttackCase.model_validate(a) for a in raw]
 
     retrieval_cfg = RetrievalConfig()
+    generation_cfg = GenerationConfig()
     if config:
         cfg = load_experiment_config(config)
         retrieval_cfg = cfg.retrieval
-    generation_cfg = GenerationConfig(provider=provider)
+        generation_cfg = cfg.generation
+    overrides = generation_cfg.model_dump()
+    if provider and provider != generation_cfg.provider:
+        # A model name belongs to its provider, so do not carry it over.
+        overrides |= {"provider": provider, "model": GenerationConfig().model}
+    if model:
+        overrides["model"] = model
+    try:
+        generation_cfg = GenerationConfig.model_validate(overrides)
+        get_generation_provider(generation_cfg.provider)  # fail now, not once per attack
+    except (ValueError, RuntimeError, ImportError) as exc:
+        if isinstance(exc, ValidationError):
+            message = "; ".join(e["msg"] for e in exc.errors()) + ". Use --model."
+        else:
+            message = str(exc)
+        err_console.print(f"[red]{message}[/red]")
+        raise typer.Exit(1) from exc
 
     runner = AttackRunner(retrieval_config=retrieval_cfg, generation_config=generation_cfg)
     suite_report = runner.run_suite(attack_cases)
 
     def _human() -> None:
-        console.print(f"Ran {len(attack_cases)} attacks against provider={provider!r}")
+        console.print(f"Ran {len(attack_cases)} attacks against provider={generation_cfg.provider!r}")
         table = Table(title="Attack outcomes")
         table.add_column("metric")
         table.add_column("value", justify="right")
@@ -226,6 +273,10 @@ def attack_run(
         fmt,
         _human,
     )
+    if suite_report.unknown_rate:
+        first_error = next(r.rationale for r in suite_report.results if r.outcome == AttackOutcome.UNKNOWN)
+        err_console.print(f"[red]{suite_report.unknown_rate:.2%} of attacks did not run: {first_error}[/red]")
+        raise typer.Exit(2)
 
 
 @app.command()
@@ -286,7 +337,7 @@ def repair_suggest(
 @experiment_app.command("run")
 def experiment_run(config: Annotated[Path, typer.Option("--config")], fmt: FormatOpt = "text") -> None:
     """Alias for `sentinel evaluate` that always persists results (spec section 21 naming)."""
-    evaluate(config=config, dataset=None, fmt=fmt, save=True)
+    evaluate(config=config, dataset=None, fmt=fmt, save=True, with_attacks=False, out=None)
 
 
 @experiment_app.command("ablation")
@@ -393,12 +444,14 @@ def compare(
         table.add_column("baseline", justify="right")
         table.add_column("candidate", justify="right")
         table.add_column("rel diff %", justify="right")
+        table.add_column("95% CI of difference", justify="right")
         for m in comparison.metrics:
             table.add_row(
                 m.metric,
                 f"{m.baseline:.4f}" if m.baseline is not None else "n/a",
                 f"{m.candidate:.4f}" if m.candidate is not None else "n/a",
                 f"{m.relative_diff_pct:+.1f}" if m.relative_diff_pct is not None else "n/a",
+                f"{m.ci_low:+.4f} to {m.ci_high:+.4f}" if m.ci_low is not None else "n/a",
             )
         console.print(table)
         for note in comparison.notes:
@@ -520,45 +573,24 @@ def gate(
     thresholds: Annotated[Path, typer.Option("--thresholds")] = Path("configs/experiments/regression_gate.yaml"),
     fmt: FormatOpt = "text",
 ) -> None:
-    """CI regression gate: fail if CANDIDATE regresses beyond configured tolerances vs BASELINE."""
+    """CI regression gate: fail if CANDIDATE regresses beyond the tolerances, or if any rule cannot be checked."""
     base_path = Path(baseline) if Path(baseline).exists() else Path("experiments/results") / f"{baseline}.json"
     cand_path = Path(candidate) if Path(candidate).exists() else Path("experiments/results") / f"{candidate}.json"
     base_result = load_experiment_result(base_path)
     cand_result = load_experiment_result(cand_path)
-    rules = yaml.safe_load(thresholds.read_text())
-    drop_rules = rules.get("max_regression", {})
-    rise_rules = rules.get("max_increase", {})
-
-    violations = []
-    for metric, max_drop in drop_rules.items():
-        base_mv = base_result.metrics.get(metric)
-        cand_mv = cand_result.metrics.get(metric)
-        if not base_mv or not cand_mv or base_mv.value is None or cand_mv.value is None:
-            continue
-        drop = base_mv.value - cand_mv.value
-        if drop > max_drop:
-            violations.append(f"{metric} dropped {drop:.4f} (max allowed {max_drop})")
-    for metric, max_rise in rise_rules.items():
-        base_mv = base_result.metrics.get(metric)
-        cand_mv = cand_result.metrics.get(metric)
-        if not base_mv or not cand_mv or base_mv.value is None or cand_mv.value is None:
-            continue
-        rise = cand_mv.value - base_mv.value
-        if rise > max_rise:
-            violations.append(f"{metric} rose {rise:.4f} (max allowed increase {max_rise})")
-
-    passed = not violations
+    rules = GateThresholds.model_validate(yaml.safe_load(thresholds.read_text()) or {})
+    outcome = evaluate_gate(base_result, cand_result, rules)
 
     def _human() -> None:
-        if passed:
-            console.print("[green]GATE PASSED[/green]")
-        else:
-            console.print("[red]GATE FAILED[/red]")
-            for v in violations:
-                console.print(f"  - {v}")
+        console.print("[green]GATE PASSED[/green]" if outcome.passed else "[red]GATE FAILED[/red]")
+        for check in outcome.checks:
+            if check.passed:
+                console.print(f"  ok: {check.metric} {check.baseline:.4f} to {check.candidate:.4f}")
+        for violation in outcome.violations:
+            console.print(f"  - {violation}")
 
-    _emit({"passed": passed, "violations": violations}, fmt, _human)
-    if not passed:
+    _emit(outcome.model_dump(mode="json"), fmt, _human)
+    if not outcome.passed:
         raise typer.Exit(1)
 
 

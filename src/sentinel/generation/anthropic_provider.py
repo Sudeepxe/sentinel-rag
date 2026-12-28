@@ -1,7 +1,11 @@
 """Real Anthropic generation provider.
 
 Requires `pip install sentinel-rag[providers]` and `ANTHROPIC_API_KEY` in
-the environment. Not used by default, not called in CI/tests.
+the environment. Not used by default. Tests run it against a local stub
+server, never the real API.
+
+`GenerationConfig.temperature` is not sent: the current SDK has no such
+argument, and current models reject it.
 """
 
 from __future__ import annotations
@@ -64,8 +68,8 @@ class AnthropicProvider(GenerationProvider):
         try:
             response = client.messages.create(
                 model=config.model,
-                max_tokens=1024,
-                temperature=config.temperature,
+                # Newer models think before answering, and that counts too.
+                max_tokens=16000,
                 system=ANSWER_SYSTEM_PROMPT,
                 messages=[{"role": "user", "content": user_prompt}],
             )
@@ -77,7 +81,7 @@ class AnthropicProvider(GenerationProvider):
             raise ProviderMalformedResponseError(str(exc)) from exc
 
         latency_ms = (time.perf_counter() - start) * 1000
-        text_blocks = [b.text for b in response.content if getattr(b, "type", None) == "text"]
+        text_blocks = [b.text for b in response.content if b.type == "text"]
         if not text_blocks:
             raise ProviderMalformedResponseError("Anthropic response had no text content")
         text = "\n".join(text_blocks)

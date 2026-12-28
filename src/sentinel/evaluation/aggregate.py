@@ -17,9 +17,9 @@ def aggregate_metrics(case_results: list[CaseEvaluation]) -> dict[str, MetricVal
     method_by_metric: dict[str, str] = {}
     for case in case_results:
         for name, mv in case.metrics.items():
-            method_by_metric[name] = mv.method
             if mv.value is not None:
                 by_metric[name].append(mv.value)
+                method_by_metric[name] = mv.method
 
     aggregated: dict[str, MetricValue] = {}
     all_metric_names = {name for case in case_results for name in case.metrics}
@@ -31,7 +31,7 @@ def aggregate_metrics(case_results: list[CaseEvaluation]) -> dict[str, MetricVal
         mean_value = sum(values) / len(values)
         aggregated[name] = MetricValue(
             value=mean_value,
-            method=method_by_metric.get(name, "mechanical"),
+            method=method_by_metric[name],
             detail=f"mean over {len(values)}/{len(case_results)} cases",
         )
     return aggregated

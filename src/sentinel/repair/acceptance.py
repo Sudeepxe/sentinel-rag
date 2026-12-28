@@ -6,34 +6,9 @@ configs/experiments/*.yaml `acceptance` blocks.
 
 from __future__ import annotations
 
+from sentinel.experiments.metric_keys import resolve_metric_key
 from sentinel.schemas.experiments import ExperimentResult
 from sentinel.schemas.repair import AcceptanceCriteria, RepairDecision
-
-# Metrics parameterized by top_k (recall_at_5, recall_at_3, ...): if the
-# exact configured key isn't present (because the repair's top_k differs
-# from the acceptance config's assumed k), fall back to whatever
-# same-family "_at_<k>" metric both runs actually produced.
-_K_PARAMETERIZED_PREFIXES = ("recall_at_", "precision_at_", "hit_rate_at_", "ndcg_at_")
-
-
-def _resolve_metric_key(metric: str, baseline: ExperimentResult, candidate: ExperimentResult) -> tuple[str, str]:
-    """Resolve possibly-different-k metric names independently in each run.
-
-    A repair that changes top_k (e.g. 1 -> 2) intentionally moves the
-    operating point, so "recall_at_1" (baseline) vs "recall_at_2"
-    (candidate) IS the correct comparison — it answers "did recall at the
-    k we actually serve now improve", not an apples-to-apples same-k
-    comparison. Falls back to the literal metric name in each run if no
-    "_at_<k>" sibling is found.
-    """
-    if metric in baseline.metrics and metric in candidate.metrics:
-        return metric, metric
-    prefix = next((p for p in _K_PARAMETERIZED_PREFIXES if metric.startswith(p)), None)
-    if prefix is None:
-        return metric, metric
-    base_key = next((k for k in baseline.metrics if k.startswith(prefix)), metric)
-    cand_key = next((k for k in candidate.metrics if k.startswith(prefix)), metric)
-    return base_key, cand_key
 
 
 def evaluate_acceptance(
@@ -46,7 +21,7 @@ def evaluate_acceptance(
     accepted = True
 
     for metric, min_rel_improvement in criteria.min_relative_improvement.items():
-        base_key, cand_key = _resolve_metric_key(metric, baseline, candidate)
+        base_key, cand_key = resolve_metric_key(metric, baseline, candidate)
         base_mv = baseline.metrics.get(base_key)
         cand_mv = candidate.metrics.get(cand_key)
         if base_mv is None or cand_mv is None or base_mv.value is None or cand_mv.value is None:

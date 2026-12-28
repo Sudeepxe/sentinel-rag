@@ -5,9 +5,15 @@ on it (spec section 35 metric names below).
 
 from __future__ import annotations
 
-try:
-    from prometheus_client import Counter, Histogram
+from typing import Any
 
+Counter: Any
+Histogram: Any
+
+try:
+    import prometheus_client
+
+    Counter, Histogram = prometheus_client.Counter, prometheus_client.Histogram
     _HAVE_PROMETHEUS = True
 except ImportError:
     _HAVE_PROMETHEUS = False
@@ -22,11 +28,10 @@ except ImportError:
         def observe(self, *_args: object, **_kwargs: object) -> None:
             pass
 
-    def Counter(*_args: object, **_kwargs: object) -> _NoOpMetric:
+    def _no_op_metric(*_args: object, **_kwargs: object) -> _NoOpMetric:
         return _NoOpMetric()
 
-    def Histogram(*_args: object, **_kwargs: object) -> _NoOpMetric:
-        return _NoOpMetric()
+    Counter = Histogram = _no_op_metric
 
 
 evaluation_total = Counter("sentinel_evaluation_total", "Evaluations run", ["dataset", "config"])
