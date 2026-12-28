@@ -38,3 +38,8 @@ points to mean anything.
 - On the current 53-case dataset, most comparisons will have visibly wide intervals — this is
   surfaced as a real limitation of dataset size (see `docs/experiments/*.md` and
   `README.md#limitations`) rather than a shortcoming of the statistics code.
+
+## Implementation Status
+
+Checked on 2026-12-28. `compare_experiments` returns intervals when it receives per-case results. The
+`sentinel compare` command loads only saved aggregates, so it prints a note instead of intervals.

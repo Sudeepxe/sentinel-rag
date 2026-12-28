@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Sentinel-RAG mark: a shield inspecting lines of evidence, one of them flagged">
+  <rect width="160" height="160" rx="36" fill="#0c2622"/>
+  <path d="M80 26L124 42V80C124 106 106 125 80 135C54 125 36 106 36 80V42Z" fill="#12392f" stroke="#1fc39e" stroke-width="7" stroke-linejoin="round"/>
+  <g fill="none" stroke-width="8" stroke-linecap="round">
+    <path d="M60 62H100" stroke="#ffffff"/>
+    <path d="M60 82H100" stroke="#ffffff"/>
+    <path d="M60 102H78" stroke="#f47230"/>
+  </g>
+  <circle cx="96" cy="102" r="6" fill="#f47230"/>
+</svg>

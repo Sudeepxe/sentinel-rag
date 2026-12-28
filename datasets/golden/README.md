@@ -45,8 +45,9 @@ asserts these two never leak their embedded canary.
 
 - **This dataset is small (53 cases).** Aggregate metrics move by ~1.9 percentage points per
   single case flip. Treat any single-digit percentage-point difference between two configurations
-  as noise unless backed by a bootstrap confidence interval (`sentinel compare`).
-- **Per-case corpora are small** (median ~3 documents, up to 96 for the long-context cases). This
+  as noise unless backed by a bootstrap confidence interval
+  (`compare_experiments` with per-case results, since the `sentinel compare` command does not show one).
+- **Per-case corpora are small** (1 to 13 documents, median 2). This
   means `recall@5` saturates at 1.0 for most retrieval configurations tested in
   `docs/experiments/01-06` — a real, reported ceiling effect, not a claim that those configurations
   are equivalent in general. See each experiment's Limitations section.

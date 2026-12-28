@@ -40,10 +40,16 @@ handles (see the nDCG de-duplication above) rather than assuming won't happen.
 
 Experiments 1-5 (`docs/experiments/`) mostly show `recall_at_5 = 1.0` regardless of retrieval
 strategy, chunk size, or query rewriting. This is a real, honestly-reported ceiling effect of the
-golden dataset's small per-case corpora (median ~3 documents), not evidence that those knobs don't
+golden dataset's small per-case corpora (median 2 documents), not evidence that those knobs don't
 matter in general. Experiment 6 (retrieval depth) is the one sweep in this set that *does* find
 recall variation, because `top_k` directly controls whether that small corpus's relevant document
 fits in the window at all.
+
+## How unanswerable questions count
+
+Six golden cases have no relevant document. For them, recall@k, hit rate@k and nDCG@k return 1.0, while
+precision@k and MRR return 0.0. All six are included in the averages, which raises the first group and
+lowers the second. On the 47 answerable questions the baseline MRR is 0.933, against 0.827 over all 53.
 
 ## What these metrics do NOT tell you
 

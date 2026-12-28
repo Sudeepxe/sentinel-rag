@@ -12,8 +12,7 @@ git clone <your-fork-url>
 cd sentinel-rag
 python3.12 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev,embeddings]"
-pre-commit install  # optional, if you use pre-commit locally
+pip install -e ".[dev]"
 ```
 
 ## Workflow
@@ -25,15 +24,19 @@ pre-commit install  # optional, if you use pre-commit locally
 3. Run the full local gate before opening a PR:
 
    ```bash
-   make check       # lint + type-check + unit/integration tests
-   make evaluate     # deterministic golden-dataset evaluation
+   make check       # lint, type check, security scan and all tests
+   make evaluate    # deterministic golden-dataset evaluation
    ```
+
+   The Make targets expect the virtual environment in `.venv`.
 
 4. If you touch retrieval, generation, metrics, or the diagnosis/repair
    engines, run `make benchmark` and include the resulting
    `reports/latest.md` diff in your PR description so reviewers can see the
    measured effect.
-5. Never hand-edit files under `experiments/results/` or `reports/` — they
+5. `make evaluate` and `make experiments` write new files to `experiments/results/`. Commit only the
+   ones your change needs.
+6. Never hand-edit files under `experiments/results/` or `reports/` — they
    are generated. Regenerate them instead.
 
 ## Engineering principles this project enforces

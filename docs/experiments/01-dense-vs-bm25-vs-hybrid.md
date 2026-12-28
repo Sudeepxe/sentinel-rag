@@ -36,11 +36,13 @@ Dataset, chunk size, top_k, generation provider/config, seed (1337) all held fix
 
 recall@5 and precision@5 are **identical across all three strategies** — an honest artifact of
 dataset scale, not a finding about retrieval quality: golden-set cases carry small per-case corpora
-(2-96 documents, median ~3), so at `top_k=5` most strategies already surface the relevant document
+(1-13 documents, median 2), so at `top_k=5` most strategies already surface the relevant document
 somewhere in the top 5. MRR and nDCG@5, which are sensitive to *rank*, do differentiate: BM25 and
 hybrid both rank the relevant document slightly higher on average than dense-only (MRR 0.827 vs.
-0.818), because the golden set's questions frequently share exact terminology with the source
-document (a realistic property of internal-knowledge-base Q&A) — exactly BM25's strength. Hybrid
+0.818), but the whole gap comes from **one
+question**, `stale-002`, where dense retrieval ranks the relevant document second instead of first.
+The paired bootstrap 95% interval for the MRR difference is 0.000 to 0.028, so it is not a reliable
+advantage. Hybrid
 matches BM25 here rather than exceeding it, because RRF-fusing a weaker dense signal with a
 stronger BM25 signal does not hurt, but with only two component rankers and BM25 already
 near-ceiling on this set, there is no additional signal left for hybrid to recover.
@@ -60,6 +62,8 @@ against the ranking-quality gain hybrid/BM25 show over dense-only.
 - recall@5 saturating at 1.0 for all three strategies means this experiment, on this dataset, does
   **not** actually stress-test recall differences — see Experiment 6 (retrieval depth) for a
   setting (`top_k=1`) where strategy and depth do produce measurable recall differences.
-- n=53 cases; per-metric bootstrap confidence intervals were not computed for this specific
-  three-way comparison (see `sentinel compare` for pairwise CIs between any two saved experiment
-  results).
+- n=53 cases; the interval above was computed on 2026-12-28 by passing per-case results to
+  `compare_experiments`. The `sentinel compare` command does not show intervals.
+- Six of the 53 questions are unanswerable and have no relevant document. They score 1 for recall
+  and nDCG and 0 for MRR. On the 47 answerable questions, MRR is 0.922 for dense and 0.933 for BM25
+  and hybrid.

@@ -38,10 +38,10 @@ vs. a forum post saying "almost 3 hours") — their token-overlap falls below th
 threshold required to even attempt a numeric comparison, so `detect_conflicts` correctly (by its
 own conservative design) declines to flag them rather than guessing.
 
-The system still answered all 4 cases correctly per their `reference_answer` (using the
-higher-authority/more-recent document), because that judgment is encoded in each document's
-`authority` and `timestamp` metadata and surfaced through the extractive generator's evidence
-selection — not because conflict *detection* drove the answer choice. In this v1, conflict
+The system did **not** resolve these conflicts. The extractive generator ignores `authority` and
+`timestamp`, and this run used the default `no-preference` freshness policy. In all four cases the
+answer quotes both sides: for `conflict-001` it states the superseded 99.9% first and the current
+99.95% second. The low `answer_relevance` values (0.089 to 0.368) are consistent with that. In v1, conflict
 detection and answer-arbitration are **separate, not yet wired together**: detection surfaces a
 signal for a report/diagnosis to flag, but does not (yet) change which document the generator
 prefers. That wiring is listed as a v1.1 improvement (see `docs/architecture/overview.md#limitations`).

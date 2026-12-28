@@ -81,5 +81,11 @@ Limitations.
   "switch from deterministic_local to a real LLM") even though several diagnosed failures
   (`ANSWERED_UNANSWERABLE`, in particular) are arguably better addressed by that lever.
 - n=53 cases means small absolute count changes (e.g., 1 additional correct case) produce
-  double-digit percentage swings; the `+23.8%` accepted-repair number represents roughly 2-3
-  additional cases finding their relevant document, not a large-sample statistical effect.
+  double-digit percentage swings; the `+23.8%` accepted repair comes from 14 cases. Seven found a
+  relevant document they had missed, and seven multi-document cases went from half to all of their
+  relevant documents.
+- The accepted repair compares recall@1 with recall@2, because each run is scored at its own `top_k`.
+  Returning more documents can only raise recall, so this test does not weigh the lost precision.
+- Latencies here are fractions of a millisecond, so the latency check is noisy. A rerun on 2026-12-28
+  accepted and rejected the same repairs, but query expansion passed the latency check that it failed
+  in the committed run.
