@@ -3,7 +3,7 @@
 A static page where a visitor asks the reference pipeline a question, sees which stage
 failed, tests a setting against the regression gate and attacks the pipeline with a
 planted document. No server, account or API key.
-[Back to the project README](../README.md)
+[Open the demo](https://sudeepxe12-sentinel-rag.static.hf.space) · [Back to the project README](../README.md)
 
 ## What is real
 

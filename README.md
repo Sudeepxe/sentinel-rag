@@ -17,6 +17,9 @@ and accepts a repair only after a controlled experiment.
 
 [Quick start](#quick-start) · [Architecture](#system-architecture) · [Results](#results-and-benchmarks) · [Limitations](#limitations) · [Documentation](docs/README.md)
 
+[<img src="docs/assets/readme/live-demo.svg" alt="Live Demo: try Sentinel-RAG in your browser" height="44">](https://sudeepxe12-sentinel-rag.static.hf.space)<br />
+<sub>The pipeline runs live in your browser on invented documents. No account, API key or LLM.</sub>
+
 <img src="docs/assets/readme/hero.png" alt="Baseline results on 53 questions. Recall at 5 is 1.00, yet 7 answer-or-refuse decisions are wrong: 3 of 47 answerable questions were refused and 4 of 6 unanswerable questions were answered. 27 of 795 attacks leaked their canary, and 1 of 7 proposed repairs was accepted." width="1000">
 
 <br />
@@ -231,6 +234,7 @@ sentinel-rag/
 ├── datasets/golden/     # 53-question dataset and its description
 ├── experiments/results/ # committed results
 ├── reports/             # latest baseline report
+├── demo/                # browser demo, its tests and build script
 ├── scripts/             # rebuild the dataset, run and verify all ten experiments
 ├── tests/               # unit, property, evaluation, integration, adversarial
 └── docs/                # architecture, metrics, experiments, decisions, security
