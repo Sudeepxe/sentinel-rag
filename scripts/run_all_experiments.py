@@ -7,6 +7,7 @@ script is what docs/experiments/*.md numbers are transcribed from.
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -224,6 +225,11 @@ def experiment_10_repair_effectiveness():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out-dir", type=Path, default=RESULTS_DIR, help="where to write the results and the summary")
+    RESULTS_DIR = parser.parse_args().out_dir
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+
     experiment_1_2_3_strategy_and_rrf_and_rerank()
     experiment_4_query_rewrite()
     experiment_5_chunk_size()
@@ -233,6 +239,6 @@ if __name__ == "__main__":
     experiment_9_conflicting_evidence()
     experiment_10_repair_effectiveness()
 
-    out_path = ROOT / "experiments" / "results" / "all_experiments_summary.json"
+    out_path = RESULTS_DIR / "all_experiments_summary.json"
     out_path.write_text(json.dumps(summary, indent=2, default=str))
     print(f"\nWrote summary to {out_path}")

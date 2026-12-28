@@ -1,8 +1,8 @@
 """Real OpenAI generation provider.
 
 Requires `pip install sentinel-rag[providers]` and `OPENAI_API_KEY` in the
-environment. Not used by default, not called in CI/tests (no network
-access, no key). This is the plug-in point for evaluating an actual
+environment. Not used by default. Tests run it against a local stub server,
+never the real API. This is the plug-in point for evaluating an actual
 frontier model rather than the deterministic local baseline.
 """
 

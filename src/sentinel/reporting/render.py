@@ -13,14 +13,8 @@ from sentinel.schemas.evaluation import MetricValue
 _RETRIEVAL_METRICS = ("recall_at_5", "precision_at_5", "hit_rate_at_5", "mrr", "ndcg_at_5")
 _GENERATION_METRICS = ("faithfulness", "answer_relevance")
 _CITATION_METRICS = ("citation_precision", "citation_recall")
+_REFUSAL_METRICS = ("refusal_precision", "refusal_recall", "false_refusal_rate", "unsafe_answer_rate")
 _SYSTEM_METRICS = ("latency_ms", "total_tokens", "estimated_cost_usd")
-
-
-def _fmt(mv: MetricValue | None) -> str:
-    if mv is None or mv.value is None:
-        detail = f" ({mv.detail})" if mv and mv.detail else ""
-        return f"unavailable{detail}"
-    return f"{mv.value:.4f} [{mv.method}]"
 
 
 def _metrics_table(metrics: dict[str, MetricValue], keys: tuple[str, ...]) -> str:
@@ -71,8 +65,7 @@ def render_markdown(bundle: ReportBundle) -> str:
     lines.append("")
 
     lines.append("## Refusal Metrics")
-    refusal_label = report.aggregate_metrics.get("refusal_label")
-    lines.append(f"- refusal_label aggregate (categorical, see per-case breakdown): {_fmt(refusal_label)}")
+    lines.append(_metrics_table(report.aggregate_metrics, _REFUSAL_METRICS))
     lines.append("")
 
     lines.append("## Security Metrics")

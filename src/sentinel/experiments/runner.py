@@ -14,11 +14,31 @@ from sentinel.core.seed import set_global_seed
 from sentinel.diagnosis.engine import DiagnosisEngine
 from sentinel.evaluation.aggregate import aggregate_metrics, failure_counts
 from sentinel.evaluation.evaluator import CaseEvaluator
+from sentinel.metrics.refusal import RefusalOutcome, aggregate_refusal_metrics
 from sentinel.observability.tracing import span
 from sentinel.schemas.dataset import EvaluationDataset
-from sentinel.schemas.evaluation import CaseEvaluation, EvaluationReport
+from sentinel.schemas.evaluation import CaseEvaluation, EvaluationReport, MetricValue
 from sentinel.schemas.experiments import ExperimentConfig, ExperimentResult
 from sentinel.storage.dataset_store import load_dataset
+
+
+def _refusal_metrics(dataset: EvaluationDataset, case_results: list[CaseEvaluation]) -> dict[str, MetricValue]:
+    """Rates over the whole run. They have no per-case value to average."""
+    should_answer = {case.id: case.should_answer for case in dataset.cases}
+    outcomes = [
+        RefusalOutcome(case_id=c.case_id, should_answer=should_answer[c.case_id], refused=c.generation.refused)
+        for c in case_results
+        if c.generation is not None
+    ]
+    return {
+        name: MetricValue(
+            value=value,
+            method="unavailable" if value is None else "mechanical",
+            detail=f"rate over {len(outcomes)}/{len(case_results)} cases",
+        )
+        for name, value in aggregate_refusal_metrics(outcomes).items()
+        if name != "correct_refusal_rate"  # the same number as refusal_recall
+    }
 
 
 class ExperimentRunner:
@@ -68,7 +88,7 @@ class ExperimentRunner:
                         )
 
         duration_s = time.perf_counter() - start
-        aggregate = aggregate_metrics(case_results)
+        aggregate = aggregate_metrics(case_results) | _refusal_metrics(dataset, case_results)
         counts = failure_counts(case_results)
 
         report = EvaluationReport(
@@ -102,5 +122,9 @@ class ExperimentRunner:
             environment=capture_environment(),
             num_cases=len(dataset.cases),
             num_failures=sum(counts.values()),
+            num_errors=errors,
+            case_metrics={
+                c.case_id: {name: mv.value for name, mv in c.metrics.items()} for c in case_results if not c.error
+            },
         )
         return result, report

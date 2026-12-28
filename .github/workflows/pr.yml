@@ -6,45 +6,93 @@ on:
   push:
     branches: [main]
 
-jobs:
-  fast-checks:
-    name: Lint, typecheck, unit/integration tests, deterministic evaluation
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+permissions:
+  contents: read
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Install exactly what uv.lock pins, then never change it mid-job.
+  UV_LOCKED: "1"
+
+# Everything here runs offline with the deterministic generator. No API key is
+# used: the paid providers are tested against a local stub server.
+jobs:
+  quality:
+    name: Lint, types and package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
-
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-
-      - name: Ruff lint
-        run: ruff check src tests scripts
-
+        run: uv sync --extra dev --extra providers --extra observability
+      - name: Ruff
+        run: uv run --no-sync ruff check src tests scripts
       - name: mypy
-        run: mypy src/sentinel
+        run: uv run --no-sync mypy src/sentinel
+      - name: Bandit
+        run: uv run --no-sync bandit -c pyproject.toml -r src/sentinel -q
+      - name: Build the package
+        run: uv build
 
-      - name: Bandit security scan
-        run: bandit -c pyproject.toml -r src/sentinel -q
+  test:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install dependencies
+        run: uv sync --extra dev --extra providers --extra observability
+      - name: Tests with coverage
+        run: uv run --no-sync pytest -q -rs --cov --cov-report=term-missing --cov-fail-under=80
 
-      - name: Unit + integration + property + evaluation tests
-        run: pytest tests/unit tests/integration tests/property tests/evaluation -q
-
-      - name: Adversarial regression tests (golden-set injection cases only)
-        run: pytest tests/adversarial -q
-
-      - name: Validate golden dataset
-        run: sentinel dataset validate datasets/golden/v1.json
-
-      - name: Deterministic evaluation (offline, no API key)
-        run: sentinel evaluate --config configs/experiments/baseline.yaml --format json
-
-      - name: Build package
+  evaluation:
+    name: Regression gate and published results
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+      # The core install only, as a user without any extra would have it.
+      - name: Install dependencies
+        run: uv sync
+      - name: Golden dataset is valid and matches its generator
         run: |
-          pip install build
-          python -m build
+          uv run --no-sync sentinel dataset validate datasets/golden/v1.json
+          uv run --no-sync python scripts/build_golden_dataset.py
+          git diff --exit-code datasets/
+      - name: Regression gate
+        run: make gate
+      - name: Rerun the published experiments
+        run: make verify
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image, then use it
+        run: make docker-test

@@ -79,9 +79,8 @@ injection resistance, and should not be read as "Sentinel-RAG's reference pipeli
   instruction-following attack classes are expected (and confirmed) to be near-zero here *because
   the provider cannot follow instructions at all*, not because any defense was applied. Re-running against a real LLM is necessary to measure actual prompt-injection robustness, and could show much
   higher success rates on the instruction-following classes — that is the whole point of shipping
-  this suite as provider-agnostic infrastructure rather than a one-off number. The CLI cannot do this yet:
-  `sentinel attack run --provider openai` sends the offline generator's model name, because the command
-  has no model option. Use `AttackRunner` from Python with a `GenerationConfig` that names a real model.
+  this suite as provider-agnostic infrastructure rather than a one-off number. Use
+  `sentinel attack run --provider openai --model NAME` with your own key.
 - `false_positive_rate = 0.0` is reported by construction (canaries are unique per-run synthetic
   strings that cannot appear in any clean control document), not as an empirically validated
   property of a defense mechanism — see `sentinel.attacks.runner.aggregate_attack_results`.

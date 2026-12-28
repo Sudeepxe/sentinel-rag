@@ -1,9 +1,12 @@
 services:
   sentinel-api:
     build: .
+    # Match your own user (`export UID GID`) so results can be written to the volumes.
+    user: "${UID:-1000}:${GID:-1000}"
     entrypoint: ["uvicorn", "sentinel.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
     ports:
-      - "8000:8000"
+      # This machine only: the API has no authentication.
+      - "127.0.0.1:8000:8000"
     environment:
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
@@ -21,7 +24,7 @@ services:
       POSTGRES_PASSWORD: sentinel
       POSTGRES_DB: sentinel_rag
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - sentinel_pgdata:/var/lib/postgresql/data
     profiles: ["postgres"]

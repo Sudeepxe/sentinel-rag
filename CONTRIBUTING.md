@@ -25,13 +25,14 @@ pip install -e ".[dev]"
 
    ```bash
    make check       # lint, type check, security scan and all tests
-   make evaluate    # deterministic golden-dataset evaluation
+   make gate        # the regression gate, as CI runs it
+   make verify      # rerun the published experiments and compare
    ```
 
    The Make targets expect the virtual environment in `.venv`.
 
 4. If you touch retrieval, generation, metrics, or the diagnosis/repair
-   engines, run `make benchmark` and include the resulting
+   engines, see [Engineering](docs/engineering.md#changing-things-safely), then run `make benchmark` and include the resulting
    `reports/latest.md` diff in your PR description so reviewers can see the
    measured effect.
 5. `make evaluate` and `make experiments` write new files to `experiments/results/`. Commit only the

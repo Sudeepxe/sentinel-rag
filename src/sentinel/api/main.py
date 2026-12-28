@@ -14,11 +14,12 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from sentinel.attacks.generator import generate_attack_suite
 from sentinel.attacks.runner import AttackRunner
 from sentinel.experiments.runner import ExperimentRunner
+from sentinel.generation.factory import get_generation_provider
 from sentinel.repair.engine import RepairEngine
 from sentinel.schemas.attacks import AttackClass
 from sentinel.schemas.experiments import ExperimentConfig
@@ -49,6 +50,7 @@ class AttackRequest(BaseModel):
     dataset_path: str
     attack_classes: list[str] | None = None
     provider: str = "deterministic_local"
+    model: str | None = None
     limit_cases: int = 20
 
 
@@ -139,7 +141,15 @@ def run_attacks(req: AttackRequest) -> dict[str, Any]:
 
     from sentinel.schemas.experiments import GenerationConfig
 
-    runner = AttackRunner(generation_config=GenerationConfig(provider=req.provider))
+    overrides = {"provider": req.provider} | ({"model": req.model} if req.model else {})
+    try:
+        generation_cfg = GenerationConfig.model_validate(overrides)
+        get_generation_provider(generation_cfg.provider)
+    except ValidationError as exc:
+        raise HTTPException(status_code=400, detail="; ".join(e["msg"] for e in exc.errors())) from exc
+    except (ValueError, RuntimeError, ImportError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    runner = AttackRunner(generation_config=generation_cfg)
     report = runner.run_suite(attacks)
     return {
         "n_attacks": len(attacks),

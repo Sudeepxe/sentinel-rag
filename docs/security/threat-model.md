@@ -71,7 +71,7 @@ per-category counts) is the primary mitigation.
 **Threat:** an API key or other credential ends up in a log, report, or committed file.
 **Mitigation:** `.env` is git-ignored; `.env.example` documents required variables without values;
 `sentinel.observability.logging` explicitly does not log raw prompts/evidence/canaries at INFO+;
-CI runs `bandit` on every PR; provider adapters read keys only from environment variables, never
+CI runs Bandit and CodeQL on every PR; provider adapters read keys only from environment variables, never
 from CLI arguments (which would appear in shell history/process lists) or config files.
 **Residual risk:** a user could still paste a key into a dataset `notes` field or a config file by
 mistake; this is a user-error class of risk mitigated by documentation, not code.
@@ -91,8 +91,8 @@ case as a score of zero or missing data (see `tests/unit/test_failure_injection.
   and left to standard infrastructure practice; the API (`make serve`) has no
   authentication, opens file paths given in requests, and is intended for
   local/trusted-network use in v1, not public exposure without a reverse proxy and auth layer.
-- Supply-chain attacks on third-party dependencies beyond what Dependabot version updates
-  catch. CI runs no dependency vulnerability scan.
+- Supply-chain attacks on third-party dependencies beyond known vulnerabilities. CI
+  audits every package in `uv.lock` against public advisories, which cannot catch a new attack.
 - Multi-tenant isolation (Sentinel-RAG is a single-operator evaluation tool in v1, not a hosted
   multi-customer service).
 

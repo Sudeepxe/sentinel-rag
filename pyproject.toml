@@ -16,6 +16,7 @@ classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Software Development :: Testing",
 ]
 dependencies = [
@@ -63,11 +64,16 @@ packages = ["src/sentinel"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 markers = [
     "integration: integration tests",
     "adversarial: adversarial/security tests",
     "slow: slow-running tests",
 ]
+
+[tool.coverage.run]
+source = ["src/sentinel"]
+branch = true
 
 [tool.ruff]
 line-length = 100

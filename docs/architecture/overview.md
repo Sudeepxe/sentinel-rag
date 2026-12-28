@@ -82,14 +82,14 @@ It is explicitly **not** a language model: it cannot paraphrase, synthesize acro
 instruction-following prompt injection (see `docs/experiments/08`) while still being vulnerable to
 attacks that only need to get malicious *content* extracted (Experiment 7's poisoning curve).
 `OpenAIProvider`/`AnthropicProvider` are real, fully-implemented adapters gated behind an API key
-env var; they are not called anywhere in tests or CI.
+env var. Tests run them against a local stub server, never against the real services.
 
 ## Evaluation layering
 
 Every metric surfaces a `method` field (`"mechanical" | "llm_judge" | "unavailable"`) so a report
-never conflates a cheap lexical proxy with a validated judgment. One known defect: aggregated metrics
-take the label of the last case, so a run whose last case was refused shows measured citation,
-faithfulness and relevance scores as `unavailable`.
+never conflates a cheap lexical proxy with a validated judgment. Result files
+saved before 2026-12-28 can label measured citation, faithfulness and relevance scores `unavailable`,
+because the label came from the last case. The values in them are right.
 
 - **Mechanical**: `sentinel.metrics.retrieval` (Recall/Precision/HitRate/MRR/nDCG@k, exact),
   `sentinel.metrics.citation` (lexical-overlap "does this chunk support this claim" proxy),

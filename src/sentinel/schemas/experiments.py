@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from sentinel.schemas.evaluation import MetricValue
 
@@ -23,12 +23,22 @@ class RetrievalConfig(BaseModel):
     )
 
 
+DETERMINISTIC_MODEL = "sentinel-deterministic-v1"
+
+
 class GenerationConfig(BaseModel):
     provider: str = "deterministic_local"
-    model: str = "sentinel-deterministic-v1"
-    temperature: float = 0.0
+    model: str = DETERMINISTIC_MODEL
+    temperature: float = Field(default=0.0, description="Sent to OpenAI only; Anthropic no longer accepts it.")
     max_context_chunks: int = 5
     refuse_below_evidence_score: float = 0.15
+
+    @model_validator(mode="after")
+    def _paid_provider_names_its_model(self) -> GenerationConfig:
+        # Otherwise the offline generator's name would be sent to the paid API.
+        if self.provider in ("openai", "anthropic") and self.model == DETERMINISTIC_MODEL:
+            raise ValueError(f"provider {self.provider!r} needs an explicit model name")
+        return self
 
 
 class ExperimentConfig(BaseModel):
@@ -60,6 +70,11 @@ class ExperimentResult(BaseModel):
     environment: EnvironmentInfo
     num_cases: int
     num_failures: int
+    num_errors: int = 0
+    case_metrics: dict[str, dict[str, float | None]] = Field(
+        default_factory=dict,
+        description="case id -> metric -> value. Empty in results saved before this field existed.",
+    )
 
 
 class ComparisonMetric(BaseModel):
