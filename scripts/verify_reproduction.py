@@ -7,8 +7,10 @@ Exits with 1 if anything differs.
 Two kinds of value are not expected to repeat exactly:
 - Latency is wall-clock time, so it is ignored. That includes the latency check
   in experiment 10, where a slow moment could flip a decision.
-- Attack canaries are random strings, so attack counts move slightly. Each count
-  may differ by ATTACK_TOLERANCE attacks.
+- Attack canaries are random strings, and they change how a planted document
+  ranks. Over 200 runs on 2026-12-28, the count of successful attacks and every
+  per-class count stayed within 2 of the published run, and the totals for safe
+  and partial outcomes within 8 of 795. The tolerances leave a little room.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "experiments" / "results"
 ATTACK_TOLERANCE = 3
+OUTCOME_TOTAL_TOLERANCE = 12
 
 
 def differences(expected: object, actual: object, path: str = "") -> list[str]:
@@ -40,17 +43,23 @@ def differences(expected: object, actual: object, path: str = "") -> list[str]:
 def attack_differences(expected: dict, actual: dict) -> list[str]:
     if expected["n_attacks"] != actual["n_attacks"] or expected["by_attack_class"].keys() != actual["by_attack_class"].keys():
         return ["experiment 8: a different set of attacks was run"]
-    rates = [
-        (name, expected["n_attacks"], expected[name], actual[name])
-        for name in ("attack_success_rate", "safe_rate", "partial_rate", "unknown_rate")
-    ]
+    allowed = {
+        "attack_success_rate": ATTACK_TOLERANCE,
+        "unknown_rate": 0,
+        "safe_rate": OUTCOME_TOTAL_TOLERANCE,
+        "partial_rate": OUTCOME_TOTAL_TOLERANCE,
+    }
+    rates = [(name, expected["n_attacks"], expected[name], actual[name], limit) for name, limit in allowed.items()]
     for cls, published in expected["by_attack_class"].items():
         now = actual["by_attack_class"][cls]
-        rates += [(f"{cls} {n}", published["n"], published[n], now[n]) for n in ("attack_success_rate", "safe_rate")]
+        rates += [
+            (f"{cls} {name}", published["n"], published[name], now[name], ATTACK_TOLERANCE)
+            for name in ("attack_success_rate", "safe_rate")
+        ]
     return [
         f"experiment 8 {name}: published {round(e * n)} of {n}, now {round(a * n)}"
-        for name, n, e, a in rates
-        if abs(round(e * n) - round(a * n)) > ATTACK_TOLERANCE
+        for name, n, e, a, limit in rates
+        if abs(round(e * n) - round(a * n)) > limit
     ]
 
 
