@@ -1,56 +1,48 @@
 name: Nightly full evaluation
 
+# Pull requests test the versions in uv.lock. This run installs the newest
+# versions that pyproject.toml allows, so it notices when a new release of a
+# dependency breaks the code or moves a published number.
 on:
   schedule:
     - cron: "0 7 * * *" # 07:00 UTC daily
   workflow_dispatch: {}
 
+permissions:
+  contents: read
+
 jobs:
   full-suite:
-    name: Full evaluation, adversarial suite, benchmark, regression gate
+    name: Tests, gate and all experiments on the newest dependencies
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
-
-      - name: Install dependencies
+          enable-cache: false
+      - name: Install the newest allowed dependencies
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-
-      - name: Full deterministic evaluation
-        run: sentinel evaluate --config configs/experiments/baseline.yaml --format json | tee /tmp/candidate.json
-
-      - name: Persist candidate experiment id
-        id: candidate
-        run: echo "id=$(python -c "import json;print(json.load(open('/tmp/candidate.json'))['experiment_id'])")" >> "$GITHUB_OUTPUT"
-
-      - name: Full adversarial suite
+          uv venv
+          uv pip install --upgrade -e ".[dev,providers,observability]"
+          uv pip freeze
+      - name: Tests
+        run: .venv/bin/pytest -q
+      - name: Regression gate
+        run: make gate CANDIDATE=nightly/candidate.json
+      - name: Rerun the published experiments
+        run: make verify
+      - name: Keep this run's results
+        if: always()
         run: |
-          sentinel attack generate --dataset datasets/golden/v1.json --out /tmp/attacks.json --limit-cases 53
-          sentinel attack run --attacks /tmp/attacks.json --format json | tee /tmp/attack_report.json
-
-      - name: Research-style experiment battery
-        run: python scripts/run_all_experiments.py
-
-      - name: Regenerate benchmark report
-        run: sentinel benchmark --config configs/experiments/baseline.yaml
-
-      - name: Regression gate against committed baseline
-        # experiments/results/baseline_v1.json is the canonical, committed
-        # reference result (spec section 30). Refresh it deliberately via
-        # `make reproduce` + a manual commit when the baseline config
-        # changes intentionally — never overwrite it automatically here.
-        run: sentinel gate --baseline experiments/results/baseline_v1.json --candidate "${{ steps.candidate.outputs.id }}" --format json
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+          .venv/bin/python scripts/run_all_experiments.py --out-dir nightly/experiments
+          .venv/bin/sentinel report generate --config configs/experiments/baseline.yaml --out nightly/report
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: nightly-reports
-          path: |
-            reports/
-            experiments/results/
+          name: nightly-results
+          path: nightly/

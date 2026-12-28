@@ -6,62 +6,40 @@ on:
       - "v*"
   workflow_dispatch: {}
 
+permissions:
+  contents: read
+
+env:
+  UV_LOCKED: "1"
+
 jobs:
   reproducibility-check:
     name: Full reproducibility verification
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           python-version: "3.12"
-
-      - name: Install dependencies (pinned, from lockfile-equivalent constraints)
+          enable-cache: false
+      - name: Install the locked dependencies
+        run: uv sync --extra dev --extra providers --extra observability
+      - name: Lint, types, security and tests
+        run: make check
+      - name: Known vulnerabilities
+        run: make audit
+      - name: Golden dataset matches its generator
         run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[dev]"
-
-      - name: Full check (lint, typecheck, security, tests)
-        run: |
-          ruff check src tests scripts
-          mypy src/sentinel
-          bandit -c pyproject.toml -r src/sentinel -q
-          pytest tests/ -q
-
-      - name: Regenerate golden dataset and diff against committed copy
-        run: |
-          cp datasets/golden/v1.json /tmp/v1.committed.json
-          python scripts/build_golden_dataset.py
-          diff /tmp/v1.committed.json datasets/golden/v1.json
-
-      - name: Reproduce the canonical baseline experiment and compare
-        run: |
-          sentinel evaluate --config configs/experiments/baseline.yaml --format json | tee /tmp/reproduced.json
-          python -c "
-          import json
-          # latency_ms is real wall-clock time and is NOT expected to reproduce
-          # exactly between machines/runs; every other metric, produced by the
-          # deterministic local provider, must match bit-for-bit.
-          NONDETERMINISTIC = {'latency_ms'}
-          a = json.load(open('experiments/results/baseline_v1.json'))['metrics']
-          b = json.load(open('/tmp/reproduced.json'))['metrics']
-          mismatches = {
-              k: (a[k]['value'], b.get(k))
-              for k in a
-              if k not in NONDETERMINISTIC and a[k]['value'] != b.get(k)
-          }
-          if mismatches:
-              print('RECOMPUTED METRICS DIFFER FROM COMMITTED BASELINE:', mismatches)
-              raise SystemExit(1)
-          print('Baseline metrics reproduced exactly (excluding wall-clock latency).')
-          "
-
-      - name: Build distributable package
-        run: |
-          pip install build
-          python -m build
-
-      - name: Build Docker image
-        run: docker build -t sentinel-rag:${{ github.ref_name }} .
+          uv run --no-sync python scripts/build_golden_dataset.py
+          git diff --exit-code datasets/
+      - name: Regression gate
+        run: make gate
+      - name: Rerun the published experiments
+        run: make verify
+      - name: Build the package
+        run: uv build
+      - name: Build the Docker image, then use it
+        run: make docker-test
