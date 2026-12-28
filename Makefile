@@ -17,7 +17,7 @@ dev: install
 	$(PIP) install -e ".[dev,embeddings,providers,observability]"
 
 lint:
-	$(VENV)/bin/ruff check src tests scripts
+	$(VENV)/bin/ruff check src tests scripts demo
 
 format:
 	$(VENV)/bin/ruff format src tests scripts

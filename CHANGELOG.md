@@ -20,6 +20,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `evaluate --with-attacks` and `--out`. Refusal rates and per-case scores in saved results.
 - `make gate`, `verify`, `audit` and `docker-test`, a `uv.lock`, and CodeQL.
 - Regression gate, published experiments and Docker image checked on every pull request.
+- A browser demo in `demo/`, tested against the Python pipeline.
 
 ### Changed
 

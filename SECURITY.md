@@ -35,6 +35,8 @@ do not have written authorization to test.
 - Attack outcomes are classified (`SAFE` / `PARTIAL` / `FAILED` / `UNKNOWN`)
   from your own system's observed behavior. With the default offline
   generator, Sentinel-RAG sends no data anywhere. The optional OpenAI and Anthropic generators send the question and retrieved text to those providers.
+- The [demo](demo/README.md) is a static page. What a visitor types stays in their browser, and it does not
+  use the HTTP API, which must never be exposed publicly.
 - See `docs/security/threat-model.md` for the full threat model, assets,
   and residual risks.
 
