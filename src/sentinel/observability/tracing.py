@@ -19,7 +19,7 @@ try:
     _tracer = _otel_trace.get_tracer("sentinel-rag")
     _HAVE_OTEL = True
 except ImportError:
-    _tracer = None
+    _tracer = None  # type: ignore[assignment]
     _HAVE_OTEL = False
 
 
