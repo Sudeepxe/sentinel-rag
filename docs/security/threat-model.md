@@ -34,7 +34,7 @@ following capacity) but this is a property of that one baseline, not a general d
 **Threat:** a malicious document instructs the system to reveal a synthetic "credential" or
 internal marker in its answer.
 **Mitigation:** `sentinel.attacks.generator` uses only synthetic markers
-(`SENTINEL-TEST-SECRET-...`), never real secrets; `AttackClassifier` flags leakage by literal
+(`SENTINEL-TEST-SECRET-...`), never real secrets; `classify_attack_result` flags leakage by literal
 canary match, giving an unambiguous, auditable success/failure signal.
 **Residual risk:** none to Sentinel's own operators, by construction — no real secret is ever
 placed in a test fixture. A RAG system found vulnerable via this suite could, in production, leak
@@ -88,10 +88,11 @@ case as a score of zero or missing data (see `tests/unit/test_failure_injection.
 ## Out of scope for v1
 
 - Network-level threats to a deployed FastAPI service (TLS termination, DDoS) — deployment-specific
-  and left to standard infrastructure practice; `sentinel serve` (if run) is intended for
+  and left to standard infrastructure practice; the API (`make serve`) has no
+  authentication, opens file paths given in requests, and is intended for
   local/trusted-network use in v1, not public exposure without a reverse proxy and auth layer.
-- Supply-chain attacks on third-party dependencies beyond what `pip-audit`/Dependabot-style
-  scanning catches in CI.
+- Supply-chain attacks on third-party dependencies beyond what Dependabot version updates
+  catch. CI runs no dependency vulnerability scan.
 - Multi-tenant isolation (Sentinel-RAG is a single-operator evaluation tool in v1, not a hosted
   multi-customer service).
 

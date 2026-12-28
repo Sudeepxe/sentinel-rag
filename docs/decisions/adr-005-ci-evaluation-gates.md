@@ -37,3 +37,11 @@ against the committed baseline result, separate from the fast PR lint/unit-test 
   deliberately loose (3 percentage points) to avoid false-positive CI failures from single-case
   flips, at the cost of being less sensitive to small real regressions. This tradeoff is stated
   directly in the gate config's comments rather than left implicit.
+
+## Implementation Status
+
+Checked on 2026-12-28. The gate skips a metric that is missing from either result. `refusal_precision`
+and `attack_success_rate` are never written to an `ExperimentResult`, and `recall_at_5` exists only when
+`top_k` is 5. In practice the gate therefore checks recall at an unchanged `top_k` and citation
+precision, which the extractive generator keeps at 1.0. Comparing `bad_baseline.yaml` with the committed
+baseline passed. Closing this gap needs a code change.

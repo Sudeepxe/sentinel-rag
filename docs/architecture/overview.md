@@ -55,7 +55,9 @@ generation provider); metadata filtering (`RetrievalConfig.metadata_filter`) mat
 structurally unretrievable rather than retrieved-then-discarded (`sentinel.retrieval.retriever._apply_metadata_filter`);
 `DeterministicTestAdapter` is a canned-output stub used to test Sentinel's own evaluation
 machinery in isolation. Evaluating a third-party RAG system means writing one more `RAGSystem`
-implementation that calls out to that system — no other code changes.
+implementation that calls out to that system — no other code changes to the evaluator or diagnosis
+engine. `ExperimentRunner`, `AttackRunner`, the CLI and the API construct `ReferenceRAGAdapter` directly,
+so an external adapter must currently be driven from Python (see `docs/reference.md`).
 
 ## Embeddings
 
@@ -85,7 +87,9 @@ env var; they are not called anywhere in tests or CI.
 ## Evaluation layering
 
 Every metric surfaces a `method` field (`"mechanical" | "llm_judge" | "unavailable"`) so a report
-never conflates a cheap lexical proxy with a validated judgment:
+never conflates a cheap lexical proxy with a validated judgment. One known defect: aggregated metrics
+take the label of the last case, so a run whose last case was refused shows measured citation,
+faithfulness and relevance scores as `unavailable`.
 
 - **Mechanical**: `sentinel.metrics.retrieval` (Recall/Precision/HitRate/MRR/nDCG@k, exact),
   `sentinel.metrics.citation` (lexical-overlap "does this chunk support this claim" proxy),
@@ -119,9 +123,11 @@ connection instead of a filesystem path.
 
 ## Observability
 
-`sentinel.observability.logging` emits structured JSON logs with no raw prompt/evidence content at
+`sentinel.observability.logging` provides a structured JSON logger, not yet called by other
+modules, meant to carry no raw prompt/evidence content at
 INFO+ (see `docs/security/threat-model.md`). `sentinel.observability.metrics` defines
-Prometheus-compatible `Counter`/`Histogram` objects, and `sentinel.observability.tracing.span`
+Prometheus-compatible `Counter`/`Histogram` objects, which no code path updates yet, and
+`sentinel.observability.tracing.span`
 instruments the full `dataset_case -> retrieval -> generation -> evaluation -> diagnosis -> repair
 -> experiment` chain (spec section 26/35) — both no-op if `prometheus_client`/`opentelemetry-sdk`
 aren't installed, so the core library has no hard dependency on either. `ExperimentRunner.run` and
