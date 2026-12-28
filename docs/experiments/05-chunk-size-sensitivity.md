@@ -27,10 +27,9 @@ a visible tradeoff curve.
 
 **No measurable sensitivity to chunk size** on this dataset — every value from 100 to 1200 words
 produced identical results. The mechanical reason is straightforward and is reported rather than
-hidden: golden-set source documents are short (single-paragraph policy/handbook entries, typically
-30-80 words). Every configured `chunk_size` in this sweep is larger than every document in the
+hidden: golden-set source documents are short (single-paragraph policy/handbook entries, 15-44 words). Every configured `chunk_size` in this sweep is larger than every document in the
 corpus, so **every configuration produces exactly one chunk per document** — chunk_size is, for
-this dataset, a no-op above ~80 words. `long-001`/`long-002`/`long-003` add many *documents* to
+this dataset, a no-op at every size tested. `long-001`/`long-002`/`long-003` add many *documents* to
 stress retrieval-among-many-chunks, but none of the individual documents are long enough to need
 *intra-document* splitting.
 

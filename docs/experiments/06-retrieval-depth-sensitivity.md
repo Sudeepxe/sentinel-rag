@@ -46,7 +46,7 @@ concrete, evidence-backed recommendation this experiment actually supports, unli
 
 ## Limitations
 
-- The optimal top_k found here (3) is a property of this dataset's corpus sizes (median ~3
+- The optimal top_k found here (3) is a property of this dataset's corpus sizes (median 2
   documents per case) and the fact that questions are mostly single-hop with one clearly relevant
   document. Multi-hop cases (`hop-*`) or multi-document-reasoning cases (`multi-*`) that need 2+
   documents simultaneously are a minority of the set; a corpus weighted more heavily toward those

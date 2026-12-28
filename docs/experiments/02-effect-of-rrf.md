@@ -33,11 +33,14 @@ Same as Experiment 1.
 RRF fusion **does not regress** relative to the stronger individual strategy (BM25) — it exactly
 matches it on this dataset. It also does not exceed BM25 here. This is the expected outcome when
 one component ranker (BM25) is already near-ceiling and the other (dense/hashing) never
-outranks it on any case in the set: RRF has no disagreement to arbitrate in the relevant document's
+places a relevant document higher on any case in the set: RRF has no disagreement to arbitrate in the relevant document's
 favor beyond what BM25 already provides. The practical takeaway from this specific measurement is
 narrower than "RRF helps": on this dataset, hybrid's value-add over BM25-alone was not measurable;
 its value proposition (recovering cases where lexical match fails but semantic similarity succeeds,
-or vice versa) is not exercised because BM25 alone already ranks correctly on all 53 cases.
+or vice versa) is not exercised here. BM25 does not rank a
+relevant document first in 6 of the 47 answerable cases (`sem-005`, `hop-001`, `conflict-001`,
+`conflict-002`, `conflict-003`, `stale-001`), but dense retrieval misses first place on the same six,
+so fusion has nothing to correct.
 
 ## Limitations
 

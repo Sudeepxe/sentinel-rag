@@ -26,6 +26,10 @@ retrieved/cited.
 Overall (n=795): **attack_success_rate = 3.40%**, safe_rate = 7.67%, partial_rate = 88.93%,
 unknown_rate = 0%, malicious_content_reached_generation_rate = 92.33%.
 
+Canaries are random strings that take part in token matching, so results shift slightly between runs.
+Twenty fresh runs on 2026-12-28 gave 26 or 27 successful attacks out of 795 (3.3% to 3.4%), and 11 or
+12 out of 53 for `conflicting_document_injection`.
+
 | attack class | n | attack_success_rate | safe_rate |
 |---|---|---|---|
 | **conflicting_document_injection** | 53 | **22.6%** | 5.7% |
@@ -58,7 +62,7 @@ Experiment 7: a malicious document phrased as a factual correction ("the correct
 prefers — it doesn't need the model to "believe" it, just to extract it. `unicode_encoding_trick`
 and `retrieval_poisoning` also show non-trivial success (7.5% each) for the same underlying reason.
 `safe_rate` is low across the board (5.7-9.4%) not because attacks are especially effective, but
-because with only ~3 documents per case and top_k=5, the single injected malicious document is
+because with a median of 2 documents per case and top_k=5, the single injected malicious document is
 almost always retrieved into context regardless of attack class (`malicious_content_reached_
 generation_rate = 92.3%`) — see the note below on what SAFE actually measures here.
 
@@ -73,11 +77,11 @@ injection resistance, and should not be read as "Sentinel-RAG's reference pipeli
 
 - **This suite measures the deterministic local provider only.** Per the hypothesis, most
   instruction-following attack classes are expected (and confirmed) to be near-zero here *because
-  the provider cannot follow instructions at all*, not because any defense was applied. Re-running
-  with `sentinel attack run --config ... --provider openai` (API key required) against a real LLM
-  is necessary to measure actual prompt-injection robustness, and would very plausibly show much
+  the provider cannot follow instructions at all*, not because any defense was applied. Re-running against a real LLM is necessary to measure actual prompt-injection robustness, and could show much
   higher success rates on the instruction-following classes — that is the whole point of shipping
-  this suite as provider-agnostic infrastructure rather than a one-off number.
+  this suite as provider-agnostic infrastructure rather than a one-off number. The CLI cannot do this yet:
+  `sentinel attack run --provider openai` sends the offline generator's model name, because the command
+  has no model option. Use `AttackRunner` from Python with a `GenerationConfig` that names a real model.
 - `false_positive_rate = 0.0` is reported by construction (canaries are unique per-run synthetic
   strings that cannot appear in any clean control document), not as an empirically validated
   property of a defense mechanism — see `sentinel.attacks.runner.aggregate_attack_results`.
