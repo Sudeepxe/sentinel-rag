@@ -1,5 +1,5 @@
 # Deliberately weak configuration used by the failure demo
-# (docs/experiments/10-repair-engine-effectiveness.md and scripts/demo.py):
+# (docs/experiments/10-repair-engine-effectiveness.md):
 # dense-only retrieval (drops BM25's lexical signal), very low top_k, and
 # an oversized chunk size that dilutes both BM25 and dense scoring. This
 # is intentionally realistic misconfiguration, not a strawman — dense-only

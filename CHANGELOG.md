@@ -3,6 +3,29 @@
 All notable changes to this project are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Fixed
+
+- `sentinel gate` skipped metrics it could not find, so a deliberately weak configuration passed. It now
+  fails on anything it cannot check.
+- `sentinel compare` shows bootstrap confidence intervals.
+- `sentinel attack run` sent the offline model's name to paid providers. It now has `--model`, reads the
+  generation settings in `--config`, and exits with code 2 if attacks could not run.
+- The Anthropic generator failed with the current SDK, which no longer accepts `temperature`.
+- Reports no longer label measured metrics as unavailable.
+
+### Added
+
+- `evaluate --with-attacks` and `--out`. Refusal rates and per-case scores in saved results.
+- `make gate`, `verify`, `audit` and `docker-test`, a `uv.lock`, and CodeQL.
+- Regression gate, published experiments and Docker image checked on every pull request.
+
+### Changed
+
+- A configuration that names `openai` or `anthropic` without a model is refused.
+- The Docker image runs as a non-root user, and Compose publishes ports on the local machine only.
+
 ## [1.0.0] - 2026-09-08
 
 ### Added

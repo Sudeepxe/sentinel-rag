@@ -41,5 +41,5 @@ points to mean anything.
 
 ## Implementation Status
 
-Checked on 2026-12-28. `compare_experiments` returns intervals when it receives per-case results. The
-`sentinel compare` command loads only saved aggregates, so it prints a note instead of intervals.
+Updated on 2026-12-28. Results now store per-case scores, so `sentinel compare` shows the intervals. Older
+result files have no per-case scores, and the command prints a note for them instead.

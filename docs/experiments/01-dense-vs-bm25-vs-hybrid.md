@@ -62,8 +62,8 @@ against the ranking-quality gain hybrid/BM25 show over dense-only.
 - recall@5 saturating at 1.0 for all three strategies means this experiment, on this dataset, does
   **not** actually stress-test recall differences — see Experiment 6 (retrieval depth) for a
   setting (`top_k=1`) where strategy and depth do produce measurable recall differences.
-- n=53 cases; the interval above was computed on 2026-12-28 by passing per-case results to
-  `compare_experiments`. The `sentinel compare` command does not show intervals.
+- n=53 cases; the interval above was computed on 2026-12-28. `sentinel compare` shows the same one
+  for fresh runs of `dense_only.yaml` and `baseline.yaml`.
 - Six of the 53 questions are unanswerable and have no relevant document. They score 1 for recall
   and nDCG and 0 for MRR. On the 47 answerable questions, MRR is 0.922 for dense and 0.933 for BM25
   and hybrid.

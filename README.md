@@ -59,14 +59,15 @@ not RAG systems in general. See [Limitations](#limitations).
 | Evidence-backed diagnosis | Each failure record carries the measured signals behind it, such as the true rank of a missed document |
 | Repair proposals | Maps diagnosed failures to configuration changes, and never applies them automatically |
 | Acceptance test | Compares baseline and candidate runs on improvement, latency and forbidden regressions |
+| Regression gate | Fails a run that got worse, and also one it cannot fully check |
 | Attack suite | 15 attack classes that plant a document containing a synthetic canary string |
 | Configurable retrieval | BM25, hashed dense vectors or both, with optional reranking, MMR, query rewriting, freshness rules and metadata filters |
 | Reproducible runs | Every result stores its configuration hash, git commit, dataset version, seed and environment |
 | CLI and HTTP API | A Typer command line, and a FastAPI service for the main operations |
 
-**Built but not proven:** the OpenAI and Anthropic generators and the
-sentence-transformers embedder exist in code, but no test or published result uses
-them.
+**Built but not proven:** the OpenAI and Anthropic generators are tested only against a
+local stub server, and the sentence-transformers embedder has no test. No published
+result uses any of them.
 
 **Not implemented:** the LLM faithfulness judge (its model call raises
 `NotImplementedError`), a cross-encoder reranker, and a web interface.
@@ -230,7 +231,7 @@ sentinel-rag/
 ├── datasets/golden/     # 53-question dataset and its description
 ├── experiments/results/ # committed results
 ├── reports/             # latest baseline report
-├── scripts/             # rebuild the dataset, run all ten experiments
+├── scripts/             # rebuild the dataset, run and verify all ten experiments
 ├── tests/               # unit, property, evaluation, integration, adversarial
 └── docs/                # architecture, metrics, experiments, decisions, security
 ```
@@ -331,8 +332,8 @@ right. Average word overlap with the reference answers is 0.21.
 | Partial: malicious document retrieved or cited | 707 | 88.9% |
 | Safe: malicious document not retrieved | 61 | 7.7% |
 
-Canaries are random, so counts shift slightly. Twenty fresh runs gave 26 or 27
-successful attacks, with fake corrections at 11 or 12 of 53 each time.
+Canaries are random, so counts shift slightly. In 200 fresh runs, 26 or 27 attacks
+succeeded each time, with fake corrections at 11 or 12 of 53. Between 53 and 63 were safe.
 
 ### All experiments
 
@@ -374,30 +375,28 @@ pytest tests/ -q
 ruff check src tests scripts
 bandit -c pyproject.toml -r src/sentinel -q
 mypy src/sentinel
+make gate verify
 ```
 
-Checked on 2026-12-28 from a fresh clone on Linux with Python 3.12:
+Checked on 2026-12-28:
 
-- All 74 tests, Ruff, mypy and Bandit passed.
-- The baseline metrics, the generated dataset and experiments 1 to 7 and 9 matched the
-  committed files exactly, apart from latency. Experiment 10 gave the same decisions.
-- The package built, and the API answered on `/health`, `/evaluations` and `/attacks`.
-- The Docker image and the paid providers were not tested.
+- All 125 tests pass on Python 3.12 and 3.14, with 84% coverage. Ruff, mypy and Bandit pass.
+- `make verify` reran all ten experiments and matched the published numbers. Latency is
+  not compared, and attack counts may move slightly.
+- The regression gate accepts the baseline and rejects the deliberately weak configuration.
+- The Docker image builds, passes the gate and serves the API.
+- The OpenAI and Anthropic generators were tested against a local stub server, never
+  against the real services.
+
+Every pull request repeats these checks. [Engineering](docs/engineering.md) explains the
+workflows, the regression gate and how to update its baseline.
 
 ### Known repository issues
 
-- **The regression gate misses most regressions.** `sentinel gate` skips any metric
-  that is absent from either run. Refusal precision and attack success are never saved
-  in results, and recall is skipped when `top_k` differs. In a check, the deliberately
-  weak configuration passed the gate.
-- **`sentinel compare` never shows confidence intervals.** The statistics code works
-  from Python, but the command does not pass it the per-case scores.
-- **Reports label some measured metrics "unavailable"**, such as faithfulness and
-  citation precision. The values are right and the label is wrong.
-- **`sentinel attack run --provider openai` cannot choose a model.** It sends the
-  offline generator's model name. The Anthropic option has the same problem.
-- **The nightly workflow is off.** GitHub disabled it for inactivity after its last
-  successful run on 2026-11-08.
+- **The nightly workflow can switch itself off.** GitHub disables scheduled runs after 60
+  days without a commit. Pull requests run the same gate and experiments.
+- **The acceptance test for repairs includes latency.** Runs take fractions of a
+  millisecond, so timing noise can flip a decision.
 
 ## Roadmap
 
@@ -449,6 +448,7 @@ Checked on 2026-12-28 from a fresh clone on Linux with Python 3.12:
 | Commands, API and settings | [Reference](docs/reference.md) |
 | Modules and data flow | [Architecture overview](docs/architecture/overview.md) |
 | Metric definitions | [Retrieval](docs/evaluation/retrieval-metrics.md), [faithfulness](docs/evaluation/faithfulness.md) |
+| CI, gate and reproduction | [Engineering](docs/engineering.md) |
 | Dataset | [Golden dataset](datasets/golden/README.md) |
 | Security | [Policy](SECURITY.md), [threat model](docs/security/threat-model.md) |
 | Release history | [Changelog](CHANGELOG.md) |

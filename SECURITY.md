@@ -44,6 +44,5 @@ do not have written authorization to test.
 - All provider API keys (OpenAI, Anthropic) are read from environment
   variables and are optional — the deterministic local provider requires no
   credentials and is the default for tests and CI.
-- CI runs `bandit` on every PR, and Dependabot proposes dependency updates; secret-scanning
-  should be enabled at the GitHub repository settings level by the
-  maintainer.
+- CI runs Bandit, CodeQL and an audit of every locked package on each pull request, and again
+  every Monday. Dependabot proposes updates. GitHub secret scanning and push protection are on.

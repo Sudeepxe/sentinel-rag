@@ -40,8 +40,8 @@ against the committed baseline result, separate from the fast PR lint/unit-test 
 
 ## Implementation Status
 
-Checked on 2026-12-28. The gate skips a metric that is missing from either result. `refusal_precision`
-and `attack_success_rate` are never written to an `ExperimentResult`, and `recall_at_5` exists only when
-`top_k` is 5. In practice the gate therefore checks recall at an unchanged `top_k` and citation
-precision, which the extractive generator keeps at 1.0. Comparing `bad_baseline.yaml` with the committed
-baseline passed. Closing this gap needs a code change.
+Updated on 2026-12-28. The gate used to skip any metric missing from either result, so
+`bad_baseline.yaml` passed. It now fails closed: a rule that cannot be checked is a failure. Refusal
+rates are saved with every result, `sentinel evaluate --with-attacks` records `attack_success_rate`, and
+runs at different `top_k` are compared at the depth each one serves. The gate runs on every pull request
+against `experiments/results/baseline_v2.json`. See [Engineering](../engineering.md#the-regression-gate).

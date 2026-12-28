@@ -12,25 +12,30 @@ Run commands from the repository root, because default paths are relative to it.
 | `sentinel init [DIRECTORY]` | Create empty configuration, dataset and report folders |
 | `sentinel dataset validate PATH` | Check a dataset against the schema |
 | `sentinel dataset inspect PATH [--case-id ID]` | List cases, or show one |
-| `sentinel evaluate --config FILE` | Run evaluation and diagnosis, then save the result |
+| `sentinel evaluate --config FILE` | Run evaluation and diagnosis, then save the result. `--with-attacks` also records attack success, and `--out FILE` writes a copy |
 | `sentinel diagnose --config FILE [--case-id ID]` | Print failure records |
 | `sentinel replay --config FILE --dataset FILE --case ID` | Show one case's full trace |
 | `sentinel repair suggest --config FILE` | Propose configuration changes |
 | `sentinel repair run --config FILE --repair-id ID` | Test one repair and accept or reject it |
 | `sentinel attack generate --dataset FILE --out FILE` | Build attacks, from 20 questions unless `--limit-cases` is set |
-| `sentinel attack run --attacks FILE` | Run attacks and classify the outcomes |
+| `sentinel attack run --attacks FILE` | Run attacks and classify the outcomes. `--provider` and `--model` override `--config` |
 | `sentinel experiment run --config FILE` | Same as `evaluate` |
 | `sentinel experiment ablation --stages A,B,C` | Run configurations in order and show each one's effect |
-| `sentinel compare --baseline ID --candidate ID` | Compare two saved results |
-| `sentinel gate --baseline ID --candidate ID` | Fail when a candidate regresses too far |
+| `sentinel compare --baseline ID --candidate ID` | Compare two saved results, with 95% intervals |
+| `sentinel gate --baseline ID --candidate ID` | Fail when a candidate regresses too far, or cannot be checked |
 | `sentinel benchmark` | Evaluate the baseline and rewrite `reports/latest.*` |
 | `sentinel report generate --config FILE --out PREFIX` | Write Markdown, JSON and HTML reports |
 
 Most commands accept `--format json`. `repair run` and `gate` exit with code 1 when
-they reject, so they can stop a CI job.
+they reject, so they can stop a CI job. `evaluate` and `attack run` exit with code 2 when
+some cases or attacks could not run. [Engineering](engineering.md#the-regression-gate)
+explains the gate's rules.
 
-Read the [known issues](../README.md#known-repository-issues) before relying on `gate`,
-`compare` or `attack run --provider`.
+`openai` and `anthropic` need a model name:
+
+```bash
+sentinel attack run --attacks /tmp/attacks.json --provider openai --model gpt-4o-mini
+```
 
 ## Make targets
 
@@ -40,10 +45,14 @@ Read the [known issues](../README.md#known-repository-issues) before relying on 
 | `make dev` | Also installs the embeddings, provider and observability extras |
 | `make test` | All tests |
 | `make check` | Ruff, mypy, Bandit and the tests |
+| `make gate` | Evaluates the baseline and runs the regression gate |
+| `make verify` | Reruns all experiments and compares them with the committed results |
+| `make audit` | Checks `uv.lock` for known vulnerabilities (needs `uv`) |
 | `make experiments` | All ten experiments, overwriting the committed summary |
 | `make reproduce` | `check`, then the dataset, benchmark and experiments |
 | `make serve` | The API on port 8000, with reload |
 | `make docker-build` | The Docker image |
+| `make docker-test` | Builds the image, then runs the gate and the API in it |
 
 ## HTTP API
 
@@ -96,8 +105,8 @@ An experiment file sets `name`, `dataset_path`, `seed`, `retrieval` and `generat
 | `generation` setting | Default | Meaning |
 |---|---|---|
 | `provider` | `deterministic_local` | Or `openai`, `anthropic` |
-| `model` | `sentinel-deterministic-v1` | Set a real model name for a paid provider |
-| `temperature` | `0.0` | Used by paid providers |
+| `model` | `sentinel-deterministic-v1` | Paid providers are refused without a real model name |
+| `temperature` | `0.0` | Sent to OpenAI only. Anthropic's current SDK and models do not accept it |
 | `max_context_chunks` | `5` | Chunks given to the generator |
 | `refuse_below_evidence_score` | `0.15` | Offline generator's refusal threshold |
 
