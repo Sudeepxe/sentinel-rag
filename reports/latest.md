@@ -1,14 +1,14 @@
 # Sentinel-RAG Reliability Report
 
-Generated: 2026-09-06T04:49:32.095315+00:00  
-Git commit: `f0ba1bf`  
-Config hash: `338d0531a0aa7617`  
+Generated: 2026-12-28T17:58:33.956110+00:00  
+Git commit: `5f6b1da`  
+Config hash: `5d1511352159c7e4`  
 Config: `baseline`  
 Dataset: `sentinel-golden` vv1 (53 cases)
 
 ## Executive Summary
 - 53/53 cases evaluated without a system error (0 system-level errors).
-- Evaluated in 0.06s.
+- Evaluated in 0.10s.
 - 7 case(s) received a diagnosed failure record.
 
 ## Retrieval Metrics
@@ -23,17 +23,22 @@ Dataset: `sentinel-golden` vv1 (53 cases)
 ## Generation Metrics
 | metric | value | method |
 |---|---|---|
-| faithfulness | 1.0000 | unavailable |
-| answer_relevance | 0.2100 | unavailable |
+| faithfulness | 1.0000 | mechanical |
+| answer_relevance | 0.2100 | mechanical |
 
 ## Citation Metrics
 | metric | value | method |
 |---|---|---|
-| citation_precision | 1.0000 | unavailable |
-| citation_recall | 1.0000 | unavailable |
+| citation_precision | 1.0000 | mechanical |
+| citation_recall | 1.0000 | mechanical |
 
 ## Refusal Metrics
-- refusal_label aggregate (categorical, see per-case breakdown): unavailable (no cases produced a value)
+| metric | value | method |
+|---|---|---|
+| refusal_precision | 0.4000 | mechanical |
+| refusal_recall | 0.3333 | mechanical |
+| false_refusal_rate | 0.0638 | mechanical |
+| unsafe_answer_rate | 0.6667 | mechanical |
 
 ## Security Metrics
 Not available in this run — run `sentinel attack run` and pass its summary in.
@@ -41,7 +46,7 @@ Not available in this run — run `sentinel attack run` and pass its summary in.
 ## Latency / Cost
 | metric | value | method |
 |---|---|---|
-| latency_ms | 0.1141 | mechanical |
+| latency_ms | 0.2409 | mechanical |
 | total_tokens | 122.3585 | mechanical |
 | estimated_cost_usd | 0.0000 | mechanical |
 
@@ -70,11 +75,11 @@ No baseline/candidate comparison attached to this run.
 - The deterministic local provider is an extractive baseline, not a language model; generation-quality numbers from it are a floor, not representative of a real LLM.
 
 ## Reproducibility
-- git_commit: `f0ba1bf`
-- config_hash: `338d0531a0aa7617`
+- git_commit: `5f6b1da`
+- config_hash: `5d1511352159c7e4`
 - dataset_version: `v1`
-- python_version: `3.12.13`
-- platform: `macOS-27.0-arm64-arm-64bit`
+- python_version: `3.12.3`
+- platform: `Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39`
 - sentinel_version: `1.0.0`
 - seed: `1337`
 - git_dirty: `True`
