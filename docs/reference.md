@@ -45,8 +45,6 @@ Read the [known issues](../README.md#known-repository-issues) before relying on 
 | `make serve` | The API on port 8000, with reload |
 | `make docker-build` | The Docker image |
 
-`make check` and `make reproduce` currently stop at a mypy error.
-
 ## HTTP API
 
 ```bash

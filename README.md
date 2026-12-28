@@ -378,8 +378,7 @@ mypy src/sentinel
 
 Checked on 2026-12-28 from a fresh clone on Linux with Python 3.12:
 
-- All 74 tests, Ruff and Bandit passed.
-- mypy reported one error, described below.
+- All 74 tests, Ruff, mypy and Bandit passed.
 - The baseline metrics, the generated dataset and experiments 1 to 7 and 9 matched the
   committed files exactly, apart from latency. Experiment 10 gave the same decisions.
 - The package built, and the API answered on `/health`, `/evaluations` and `/attacks`.
@@ -391,9 +390,6 @@ Checked on 2026-12-28 from a fresh clone on Linux with Python 3.12:
   that is absent from either run. Refusal precision and attack success are never saved
   in results, and recall is skipped when `top_k` differs. In a check, the deliberately
   weak configuration passed the gate.
-- **mypy fails on a fresh install**, at `observability/tracing.py:22`. Newer FastAPI
-  releases install the OpenTelemetry API, which changes the types mypy sees. This stops
-  `make check`, `make reproduce` and the pull request workflow.
 - **`sentinel compare` never shows confidence intervals.** The statistics code works
   from Python, but the command does not pass it the per-case scores.
 - **Reports label some measured metrics "unavailable"**, such as faithfulness and

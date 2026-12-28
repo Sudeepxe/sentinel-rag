@@ -28,9 +28,7 @@ pip install -e ".[dev]"
    make evaluate    # deterministic golden-dataset evaluation
    ```
 
-   The Make targets expect the virtual environment in `.venv`. `make check` currently stops at a
-   known mypy error, listed in the [README](README.md#known-repository-issues). Until it is
-   fixed, run `make lint`, `make security` and `make test` separately.
+   The Make targets expect the virtual environment in `.venv`.
 
 4. If you touch retrieval, generation, metrics, or the diagnosis/repair
    engines, run `make benchmark` and include the resulting
