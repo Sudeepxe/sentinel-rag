@@ -11,6 +11,7 @@ flowchart LR
     PR --> SEC["security.yml<br/>CodeQL, package audit"]
     W["Every Monday"] --> SEC
     N["Every night"] --> NI["nightly.yml<br/>same checks on the<br/>newest dependencies"]
+    D["Demo change<br/>on main"] --> H["deploy-demo.yml<br/>upload, then test<br/>the public page"]
     T["Version tag"] --> R["release.yml<br/>everything, locked"]
 ```
 
@@ -20,10 +21,12 @@ flowchart LR
 | | Tests | The suite passes on Python 3.12 and 3.14 with at least 80% coverage |
 | | Regression gate and published results | The baseline has not regressed, and all ten experiments still give the published numbers |
 | | Docker image | The gate passes inside the image, and its API can evaluate and return a result |
-| [`security.yml`](../.github/workflows/security.yml) | CodeQL | Scans the Python code and the workflow files |
+| | Demo | The page shows the committed data, its pipeline gives the Python answers, and it works in a browser |
+| [`security.yml`](../.github/workflows/security.yml) | CodeQL | Scans the Python code, the demo's JavaScript and the workflow files |
 | | Known vulnerabilities | No public advisory affects a package in `uv.lock` |
 | [`nightly.yml`](../.github/workflows/nightly.yml) | Newest dependencies | A new release of a dependency has not broken the code or moved a number |
-| [`release.yml`](../.github/workflows/release.yml) | Everything | A tagged version passes every check above except CodeQL |
+| [`deploy-demo.yml`](../.github/workflows/deploy-demo.yml) | Upload, then test | The public demo serves the files on `main` and works without an account |
+| [`release.yml`](../.github/workflows/release.yml) | Everything | A tagged version passes every check above except CodeQL and the demo |
 
 Pull requests install exactly what `uv.lock` pins. No workflow uses an API key.
 
@@ -125,6 +128,8 @@ nothing about how a real model answers.
 - **Code:** CodeQL and Bandit.
 - **Workflows:** actions are pinned to full commit hashes. Tokens are read-only, apart
   from uploading CodeQL findings.
+- **Secrets:** there is one, `HF_TOKEN`. Only `deploy-demo.yml` reads it, only on `main`, and
+  only in the step that uploads the demo.
 - **Image:** runs as a non-root user and contains only the locked packages, code,
   configurations and dataset.
 - **Compose:** publishes ports on your own machine only, because the API has no
@@ -135,6 +140,7 @@ nothing about how a real model answers.
 
 - **Update a package:** `uv lock --upgrade-package NAME`, then `make check gate verify audit`.
 - **Change retrieval, generation or scoring:** `make gate verify`. If a published number
-  moves, the documentation that quotes it must change too.
+  moves, the documentation that quotes it must change too. The demo repeats this code in
+  JavaScript, so run `python demo/build_data.py` and its [tests](../demo/README.md#check-it) as well.
 - **Add a gate rule:** add it to `regression_gate.yaml`. The metric must be in the
   baseline, or the gate will fail.

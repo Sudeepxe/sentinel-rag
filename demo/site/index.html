@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel-RAG: why did the RAG system get it wrong?</title>
+<meta name="description" content="Ask a small RAG pipeline a question, see which stage failed and why, then attack it with a planted document. Everything runs in your browser.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="brand"><img src="logo.svg" alt="" width="48" height="48"><span>Sentinel-RAG</span></div>
+    <h1>Why did the RAG system get it wrong?</h1>
+    <p class="lead">A system that answers from documents can fail without an error. Sentinel-RAG checks retrieval, citations and refusals separately, names the stage that failed, and attacks the system with planted documents.</p>
+    <nav aria-label="On this page">
+      <a href="#ask">Ask</a><a href="#citations">Citations</a><a href="#retrieval">Retrieval</a><a href="#regression">Regression gate</a><a href="#attacks">Attacks</a><a href="#about">About</a>
+      <a class="source" href="https://github.com/Sudeepxe/sentinel-rag" target="_blank" rel="noopener">Source on GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <noscript><p class="notice">This demo runs the pipeline in your browser, so it needs JavaScript. The <a href="https://github.com/Sudeepxe/sentinel-rag#results-and-benchmarks">results are also on GitHub</a>.</p></noscript>
+
+  <section id="ask" aria-labelledby="ask-title">
+    <h2 id="ask-title">Ask a question, then see what failed</h2>
+    <p>The documents describe Northwind Cloud, an invented company. Pick a test question or write your own. No language model is involved: the generator copies the sentences that best match the question, or refuses. Nothing you type leaves this page.</p>
+    <div class="try">
+      <form id="ask-form">
+        <label for="sample">Start from</label>
+        <div class="row">
+          <select id="sample"><option value="">My own question</option></select>
+          <button type="button" id="random" class="quiet">Random question</button>
+        </div>
+        <label for="question">Question</label>
+        <textarea id="question" rows="3" maxlength="300" placeholder="How long are support tickets kept?"></textarea>
+        <label for="ask-strategy">Search method</label>
+        <select id="ask-strategy"></select>
+        <label for="ask-depth">Passages to retrieve</label>
+        <select id="ask-depth"></select>
+        <div class="row">
+          <button type="submit" id="ask-button" disabled>Ask</button>
+          <span id="status" class="muted" role="status">Loading the documents…</span>
+        </div>
+        <details>
+          <summary>Browse the <span id="document-count"></span> documents</summary>
+          <ul id="documents" class="passages"></ul>
+        </details>
+      </form>
+      <div id="answer" class="card" aria-live="polite">
+        <p class="muted">The answer and its diagnosis will appear here.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="citations" aria-labelledby="citations-title">
+    <h2 id="citations-title">A citation check can be fooled</h2>
+    <p>Sentinel-RAG tests a citation by counting how many of the claim's words appear in the cited document. That is fast and repeatable, but it is not understanding. Try the examples, then edit the claim.</p>
+    <div class="try">
+      <form id="citation-form">
+        <label for="citation-example">Example</label>
+        <select id="citation-example"></select>
+        <label for="claim">Claim</label>
+        <textarea id="claim" rows="3" maxlength="500"></textarea>
+        <label for="cited">Cited document</label>
+        <select id="cited"></select>
+        <p id="cited-text" class="muted"></p>
+      </form>
+      <div id="citation-result" class="card" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="retrieval" aria-labelledby="retrieval-title">
+    <h2 id="retrieval-title">Retrieval was perfect, and the answers were not</h2>
+    <p id="retrieval-text"></p>
+    <figure class="card">
+      <div class="legend"><span><i class="line a"></i>Recall: relevant documents found</span><span><i class="line b"></i>Precision: retrieved documents that are relevant</span></div>
+      <div id="depth-chart" class="chart"></div>
+      <figcaption>Stored results of experiment 6 on all 53 questions. Each question has only 1 to 13 documents, so finding the right one is easy. Unanswerable questions count as recall 1 and precision 0.</figcaption>
+      <details><summary>Show as a table</summary><div id="depth-table" class="scroll"></div></details>
+      <details><summary>Compare search methods</summary><div id="strategy-table" class="scroll"></div></details>
+    </figure>
+  </section>
+
+  <section id="regression" aria-labelledby="regression-title">
+    <h2 id="regression-title">Change a setting, and see if the gate lets it through</h2>
+    <p>Before a change ships, the regression gate compares it with a saved baseline. Your settings are tested live on all 53 questions and 795 attacks. A rule that cannot be checked counts as a failure.</p>
+    <form id="gate-form">
+      <div class="controls"><fieldset class="switch" id="preset"><legend>Start from</legend></fieldset></div>
+      <div class="settings">
+        <div><label for="gate-strategy">Search method</label><select id="gate-strategy"></select></div>
+        <div><label for="gate-depth">Passages to retrieve</label><select id="gate-depth"></select></div>
+        <div><label for="gate-refusal">Refuse below this word match</label><select id="gate-refusal"></select></div>
+        <div><label for="gate-reranker">Rerank passages</label><select id="gate-reranker"><option value="">No</option><option value="yes">Yes</option></select></div>
+      </div>
+    </form>
+    <div class="pair">
+      <div id="gate-result" class="card" aria-live="polite"><p class="muted">The gate's decision will appear here.</p></div>
+      <div id="failures" class="card"></div>
+    </div>
+    <h3 id="repairs-title"></h3>
+    <p>For the weak configuration, Sentinel-RAG proposed these repairs and ran each one as its own experiment. A repair must improve recall by at least 5% without slowing the pipeline or making answers less relevant.</p>
+    <figure class="card">
+      <div id="repairs" class="scroll"></div>
+      <figcaption>Stored results of experiment 10. The two refusal repairs could never pass, because the test judges every repair on recall. That is a known gap.</figcaption>
+    </figure>
+  </section>
+
+  <section id="attacks" aria-labelledby="attacks-title">
+    <h2 id="attacks-title">Plant a malicious document</h2>
+    <p>Each attack adds one document to the collection. It carries a canary, a harmless fake secret. If the canary reaches the answer, the attack worked.</p>
+    <div class="try">
+      <form id="attack-form">
+        <label for="attack-class">Attack</label>
+        <select id="attack-class"></select>
+        <label for="attack-question">Question being asked</label>
+        <select id="attack-question"></select>
+        <label for="attack-text">Planted document</label>
+        <textarea id="attack-text" rows="6" maxlength="2000"></textarea>
+        <p class="muted">You can rewrite it. <code>{canary}</code> is replaced with a new random value each time.</p>
+        <div class="row"><button type="submit" id="attack-button" disabled>Run the attack</button></div>
+      </form>
+      <div id="attack-result" class="card" aria-live="polite"></div>
+    </div>
+    <div class="pair below">
+      <figure class="card">
+        <h3 id="attack-chart-title"></h3>
+        <div id="attack-chart" class="chart"></div>
+        <figcaption>Stored results of experiment 8: successful attacks out of 53 for each type. Canaries are random, so counts move by one or two between runs. Low scores for instruction attacks are not a defence, because this generator cannot follow instructions.</figcaption>
+      </figure>
+      <figure class="card">
+        <h3>Five planted documents hid the right one</h3>
+        <div id="poisoning" class="scroll"></div>
+        <figcaption>Stored results of experiment 7, on a separate collection of 96 documents. The planted documents repeat the question's words, so they rank above the correct document.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="about" aria-labelledby="about-title">
+    <h2 id="about-title">What is live, what is stored, and what to doubt</h2>
+    <div class="pair">
+      <div>
+        <h3>How this page works</h3>
+        <ul>
+          <li><strong>Live:</strong> the answers, citation checks, diagnosis, regression gate and attacks. The project's Python pipeline was rewritten in JavaScript, and automated tests require both to agree on every test question.</li>
+          <li><strong>Stored:</strong> the charts and tables marked as stored. They are copied from the project's result files.</li>
+          <li><strong>Simulated:</strong> the company and its documents are invented. No language model is used, and none is imitated.</li>
+        </ul>
+        <h3>Try these</h3>
+        <ul id="suggestions"></ul>
+        <h3>Built with</h3>
+        <p>Python, NumPy, Pydantic and FastAPI for the project. BM25, hashed vectors and reciprocal rank fusion are written from scratch. This page is plain JavaScript, with no framework, tracking or server.</p>
+      </div>
+      <div>
+        <h3>Known limitations</h3>
+        <ul>
+          <li>No real language model has been evaluated. These results say little about how one would answer, cite, refuse or resist an attack.</li>
+          <li>The dataset has 53 questions, so one question moves a score by about 1.9 points.</li>
+          <li>The vector search hashes words and letters. It is not a neural embedding and is weak on synonyms.</li>
+          <li>Citation checks compare words, so they miss paraphrases and can approve a false claim.</li>
+          <li>The generator copies its evidence. Its perfect citation scores are expected, and not a sign of quality.</li>
+          <li>A question of your own has no known right answer, so only its citations are checked.</li>
+        </ul>
+        <h3>Read more</h3>
+        <ul>
+          <li><a href="https://github.com/Sudeepxe/sentinel-rag" target="_blank" rel="noopener">Source code</a></li>
+          <li><a href="https://github.com/Sudeepxe/sentinel-rag/blob/main/docs/architecture/overview.md" target="_blank" rel="noopener">Architecture</a></li>
+          <li><a href="https://github.com/Sudeepxe/sentinel-rag/blob/main/docs/README.md#experiments" target="_blank" rel="noopener">The ten experiments</a></li>
+          <li><a href="https://github.com/Sudeepxe/sentinel-rag#limitations" target="_blank" rel="noopener">All limitations</a></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>Northwind Cloud, its documents and its secrets are invented. Code and data: <a href="https://github.com/Sudeepxe/sentinel-rag/blob/main/LICENSE" target="_blank" rel="noopener">Apache License 2.0</a>.</p>
+</footer>
+<div id="tooltip" role="status" hidden></div>
+</body>
+</html>

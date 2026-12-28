@@ -7,6 +7,7 @@
 - [Command and API reference](reference.md): commands, endpoints, settings and how to evaluate your own system.
 - [Architecture overview](architecture/overview.md): modules, data flow and the adapter interface.
 - [Engineering](engineering.md): CI, the regression gate, reproducing results and security checks.
+- [Demo](../demo/README.md): how the browser demo is built, checked and deployed.
 - [Golden dataset](../datasets/golden/README.md): the 53 questions, their categories and overfitting risks.
 
 ## Evaluation
