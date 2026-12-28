@@ -1,10 +1,12 @@
 .PHONY: install dev lint typecheck security test test-unit test-integration test-adversarial \
-        check dataset evaluate benchmark attack experiments reproduce serve api docker-build \
+        check gate verify audit dataset evaluate benchmark attack experiments reproduce serve api docker-build docker-test \
         docker-up clean
 
 VENV := .venv
 PY := $(VENV)/bin/python
 PIP := $(VENV)/bin/pip
+CANDIDATE ?= /tmp/sentinel-candidate.json
+PIP_AUDIT_VERSION := 2.10.1
 
 install:
 	python3.12 -m venv $(VENV)
@@ -40,6 +42,20 @@ test-adversarial:
 
 check: lint typecheck security test
 
+# Evaluate the baseline configuration and compare it with the committed result.
+gate:
+	$(VENV)/bin/sentinel evaluate --config configs/experiments/baseline.yaml --with-attacks --no-save --out $(CANDIDATE)
+	$(VENV)/bin/sentinel gate --baseline experiments/results/baseline_v2.json --candidate $(CANDIDATE)
+
+# Rerun all published experiments. Writes only to a temporary directory.
+verify:
+	$(PY) scripts/verify_reproduction.py
+
+# Check every package in uv.lock against the public advisory databases.
+audit:
+	uv export --locked --all-extras --no-emit-project --quiet --output-file .audit-requirements.txt
+	uvx pip-audit@$(PIP_AUDIT_VERSION) --requirement .audit-requirements.txt --disable-pip --require-hashes
+
 dataset:
 	$(PY) scripts/build_golden_dataset.py
 
@@ -64,6 +80,9 @@ serve:
 
 docker-build:
 	docker build -t sentinel-rag:latest .
+
+docker-test: docker-build
+	scripts/check_docker_image.sh sentinel-rag:latest
 
 docker-up:
 	docker compose up --build
